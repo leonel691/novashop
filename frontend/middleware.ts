@@ -1,26 +1,12 @@
-import { NextResponse } from "next/server";
-import type { NextRequest } from "next/server";
+import { type NextRequest } from "next/server";
+import { updateSession } from "@/utils/supabase/middleware";
 
-const COOKIE = "novashop_admin";
-
-export function middleware(request: NextRequest) {
-  const { pathname } = request.nextUrl;
-
-  if (pathname.startsWith("/admin/login")) {
-    return NextResponse.next();
-  }
-
-  if (pathname.startsWith("/admin")) {
-    const session = request.cookies.get(COOKIE)?.value;
-    if (session !== "1") {
-      const login = new URL("/admin/login", request.url);
-      return NextResponse.redirect(login);
-    }
-  }
-
-  return NextResponse.next();
+export async function middleware(request: NextRequest) {
+  return updateSession(request);
 }
 
 export const config = {
-  matcher: ["/admin", "/admin/:path*"],
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+  ],
 };
