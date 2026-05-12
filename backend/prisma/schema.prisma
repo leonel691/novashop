@@ -1,0 +1,75 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ProductStatus {
+  draft
+  active
+  archived
+}
+
+model Category {
+  id        String    @id @default(uuid())
+  name      String
+  slug      String    @unique
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  products  Product[]
+}
+
+model Product {
+  id          String        @id @default(uuid())
+  name        String
+  slug        String        @unique
+  description String
+  brand       String?
+  status      ProductStatus @default(draft)
+  categoryId  String
+  category    Category      @relation(fields: [categoryId], references: [id])
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  variants    ProductVariant[]
+}
+
+model ProductVariant {
+  id        String   @id @default(uuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id])
+  sku       String   @unique
+  title     String?
+  price     Int
+  currency  String   @default("XAF")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  inventory Inventory?
+}
+
+model Inventory {
+  id          String         @id @default(uuid())
+  variantId   String         @unique
+  variant     ProductVariant @relation(fields: [variantId], references: [id])
+  quantity    Int            @default(0)
+  lowThreshold Int           @default(28)
+  updatedAt   DateTime       @updatedAt
+}
+
+model TrackingEvent {
+  id            String   @id @default(uuid())
+  eventName     String
+  sessionId     String
+  userId        String?
+  occurredAt    DateTime @default(now())
+  sourceChannel String?
+  deviceType    String?
+  countryCode   String?
+  metadata      Json?
+
+  @@index([eventName, occurredAt])
+  @@index([sessionId, occurredAt])
+}
+

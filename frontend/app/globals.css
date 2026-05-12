@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+:root {
+  --background: #fafafa;
+  --foreground: #0a0a0a;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+
+  --color-nova-950: #052a2a;
+  --color-nova-900: #0c3d3d;
+  --color-nova-800: #115e59;
+  --color-nova-700: #0f766e;
+  --color-nova-gold: #c9a227;
+  --color-nova-surface: #eef4f4;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+@keyframes cart-badge-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgb(239 68 68 / 0.45);
+  }
+  50% {
+    transform: scale(1.08);
+    box-shadow: 0 0 0 6px rgb(239 68 68 / 0);
+  }
+}
+
+.cart-badge-pulse {
+  animation: cart-badge-pulse 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cart-badge-pulse {
+    animation: none;
+  }
+}
