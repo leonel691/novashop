@@ -14,6 +14,10 @@ import {
   type AdminCategoryRow,
 } from "@/lib/admin-api";
 import { cn } from "@/lib/utils";
+import {
+  AdminProductMediaDropzone,
+  type ProductMediaItem,
+} from "@/components/admin/admin-product-media-dropzone";
 
 const selectClass = cn(
   "h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-neutral-900",
@@ -60,6 +64,7 @@ export function AdminProductForm({ embedded = false }: { embedded?: boolean }) {
   const [price, setPrice] = useState("");
   const [stock, setStock] = useState("0");
   const [imageUrl, setImageUrl] = useState("");
+  const [mediaItems, setMediaItems] = useState<ProductMediaItem[]>([]);
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: "ok" | "err"; text: string } | null>(
     null,
@@ -69,6 +74,43 @@ export function AdminProductForm({ embedded = false }: { embedded?: boolean }) {
     () => categoryOptions.find((c) => c.id === categoryId)?.label ?? "",
     [categoryId, categoryOptions],
   );
+
+  function handleMediaChange(items: ProductMediaItem[]) {
+    setMediaItems(items);
+    setImageUrl(items[0]?.preview ?? "");
+  }
+
+  function syncUrlToGallery() {
+    const url = imageUrl.trim();
+    if (!url) {
+      if (mediaItems.length > 0 && mediaItems.every((i) => i.source === "url")) {
+        setMediaItems([]);
+      }
+      return;
+    }
+    if (!/^https?:\/\//i.test(url)) return;
+
+    if (mediaItems.length === 0) {
+      setMediaItems([{ id: crypto.randomUUID(), preview: url, name: "Image URL", source: "url" }]);
+      return;
+    }
+    if (mediaItems[0].source === "url") {
+      setMediaItems([{ ...mediaItems[0], preview: url }, ...mediaItems.slice(1)]);
+    }
+  }
+
+  function resetForm() {
+    mediaItems.filter((i) => i.source === "file").forEach((i) => URL.revokeObjectURL(i.preview));
+    setName("");
+    setSlug("");
+    setDescription("");
+    setBrand("");
+    setPrice("");
+    setStock("0");
+    setImageUrl("");
+    setMediaItems([]);
+    setFeedback(null);
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -155,15 +197,16 @@ export function AdminProductForm({ embedded = false }: { embedded?: boolean }) {
         </div>
       ) : null}
 
-      <Card className="max-w-3xl border-0 shadow-md shadow-neutral-900/5 ring-1 ring-black/5">
-        <CardHeader>
-          <CardTitle>Nouvel article</CardTitle>
-          <CardDescription>
-            Champs alignés sur le modèle Product (.docs). Image URL reste indicative (médias à brancher).
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form className="space-y-5" onSubmit={handleSubmit}>
+      <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+        <Card className="border-0 shadow-md shadow-neutral-900/5 ring-1 ring-black/5">
+          <CardHeader>
+            <CardTitle>Nouvel article</CardTitle>
+            <CardDescription>
+              Champs alignés sur le modèle Product (.docs). Les médias se gèrent par glisser-déposer à droite.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form className="space-y-5" onSubmit={handleSubmit}>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2">
                 <label className="mb-1.5 block text-sm font-medium text-neutral-700" htmlFor="p-name">
@@ -288,6 +331,8 @@ export function AdminProductForm({ embedded = false }: { embedded?: boolean }) {
                 />
               </div>
               <div className="sm:col-span-2">
+=======
+>>>>>>> 198280d3104809e91417db8befdd1ff4a57df75c
                 <label className="mb-1.5 block text-sm font-medium text-neutral-700" htmlFor="p-desc">
                   Description
                 </label>
@@ -323,26 +368,44 @@ export function AdminProductForm({ embedded = false }: { embedded?: boolean }) {
               <Button type="submit" variant="teal" disabled={pending}>
                 {pending ? "Enregistrement…" : "Enregistrer l’article"}
               </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => {
-                  setName("");
-                  setSlug("");
-                  setDescription("");
-                  setBrand("");
-                  setPrice("");
-                  setStock("0");
-                  setImageUrl("");
-                  setFeedback(null);
-                }}
-              >
+              <Button type="button" variant="secondary" onClick={resetForm}>
                 Réinitialiser
               </Button>
             </div>
           </form>
         </CardContent>
       </Card>
+
+        <div className="space-y-6 xl:sticky xl:top-24 xl:self-start">
+          <Card className="border-0 shadow-md shadow-neutral-900/5 ring-1 ring-black/5">
+            <CardHeader>
+              <CardTitle>Images du produit</CardTitle>
+              <CardDescription>
+                Déposez plusieurs visuels, réordonnez-les par glisser-déposer. La première devient l’image principale.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <AdminProductMediaDropzone items={mediaItems} onChange={handleMediaChange} />
+              <div className="mt-5 border-t border-neutral-100 pt-5">
+                <label className="mb-1.5 block text-sm font-medium text-neutral-700" htmlFor="p-image">
+                  Ou coller une URL
+                </label>
+                <Input
+                  id="p-image"
+                  type="url"
+                  value={imageUrl}
+                  onChange={(e) => setImageUrl(e.target.value)}
+                  onBlur={syncUrlToGallery}
+                  placeholder="https://images.unsplash.com/…"
+                />
+                <p className="mt-1.5 text-xs text-neutral-500">
+                  Upload serveur à brancher — l’aperçu et l’URL principale sont synchronisés localement.
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
     </div>
   );
 }

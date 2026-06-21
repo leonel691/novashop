@@ -313,12 +313,218 @@ export const catalogHighlights = [
   },
 ];
 
-export const inspirations = [
-  "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=500&q=80",
-  "https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=500&q=80",
-  "https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=500&q=80",
-  "https://images.unsplash.com/photo-1479064555552-3ef4979f8908?w=500&q=80",
+export type InspirationCategory = "mode" | "accessoires" | "ambiance" | "street";
+
+export type InspirationLook = {
+  id: string;
+  image: string;
+  title: string;
+  category: InspirationCategory;
+  tags: string[];
+  shopQuery: string;
+  featured?: boolean;
+  size: "hero" | "tall" | "wide" | "square" | "sm";
+};
+
+export const inspirationCategories: { id: InspirationCategory | "all"; label: string }[] = [
+  { id: "all", label: "Tous" },
+  { id: "mode", label: "Mode" },
+  { id: "accessoires", label: "Accessoires" },
+  { id: "ambiance", label: "Ambiance" },
+  { id: "street", label: "Street" },
 ];
+
+export const inspirationLooks: InspirationLook[] = [
+  {
+    id: "look-01",
+    image: "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=900&q=80",
+    title: "Shopping day — manteau & sacs",
+    category: "mode",
+    tags: ["Femme", "Automne"],
+    shopQuery: "manteau",
+    featured: true,
+    size: "hero",
+  },
+  {
+    id: "look-02",
+    image: "https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=900&q=80",
+    title: "Ambiance boutique premium",
+    category: "ambiance",
+    tags: ["Retail", "Lumière"],
+    shopQuery: "boutique",
+    featured: true,
+    size: "tall",
+  },
+  {
+    id: "look-03",
+    image: "https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=900&q=80",
+    title: "Palette neutre & textures",
+    category: "mode",
+    tags: ["Minimal", "Lin"],
+    shopQuery: "vetements",
+    size: "square",
+  },
+  {
+    id: "look-04",
+    image: "https://images.unsplash.com/photo-1479064555552-3ef4979f8908?w=900&q=80",
+    title: "Essentiels homme — flat lay",
+    category: "street",
+    tags: ["Homme", "Casual"],
+    shopQuery: "homme",
+    featured: true,
+    size: "square",
+  },
+  {
+    id: "look-05",
+    image: "https://images.unsplash.com/photo-1469334031218-e382a71b716b?w=900&q=80",
+    title: "Robe fluide — soirée",
+    category: "mode",
+    tags: ["Femme", "Soirée"],
+    shopQuery: "robe",
+    size: "tall",
+  },
+  {
+    id: "look-06",
+    image: "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=900&q=80",
+    title: "Streetwear color block",
+    category: "street",
+    tags: ["Urbain", "Couleurs"],
+    shopQuery: "street",
+    featured: true,
+    size: "wide",
+  },
+  {
+    id: "look-07",
+    image: "https://images.unsplash.com/photo-1523381210434-271e8be1f52b?w=900&q=80",
+    title: "Denim & sneakers",
+    category: "street",
+    tags: ["Denim", "Sneakers"],
+    shopQuery: "jean",
+    size: "sm",
+  },
+  {
+    id: "look-08",
+    image: "https://images.unsplash.com/photo-1515562141207-7a88fb7ce338?w=900&q=80",
+    title: "Bijoux dorés — layering",
+    category: "accessoires",
+    tags: ["Bijoux", "Or"],
+    shopQuery: "bijoux",
+    size: "sm",
+  },
+  {
+    id: "look-09",
+    image: "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=900&q=80",
+    title: "Sacs cuir & city bag",
+    category: "accessoires",
+    tags: ["Cuir", "Work"],
+    shopQuery: "sac",
+    featured: true,
+    size: "square",
+  },
+  {
+    id: "look-10",
+    image: "https://images.unsplash.com/photo-1445205170230-053b83016050?w=900&q=80",
+    title: "Vitrine & merchandising",
+    category: "ambiance",
+    tags: ["VM", "Saison"],
+    shopQuery: "nouveautes",
+    size: "wide",
+  },
+  {
+    id: "look-11",
+    image: "https://images.unsplash.com/photo-1509631179647-0177331693ae?w=900&q=80",
+    title: "Tailoring — costume structuré",
+    category: "mode",
+    tags: ["Homme", "Formel"],
+    shopQuery: "costume",
+    size: "tall",
+  },
+  {
+    id: "look-12",
+    image: "https://images.unsplash.com/photo-1496747611176-843222e1e64c?w=900&q=80",
+    title: "Summer linen — plage urbaine",
+    category: "mode",
+    tags: ["Été", "Lin"],
+    shopQuery: "lin",
+    size: "square",
+  },
+  {
+    id: "look-13",
+    image: "https://images.unsplash.com/photo-1529139574466-a303027c1d8b?w=900&q=80",
+    title: "Accessoires ceinture & montre",
+    category: "accessoires",
+    tags: ["Homme", "Détails"],
+    shopQuery: "accessoires",
+    size: "sm",
+  },
+  {
+    id: "look-14",
+    image: "https://images.unsplash.com/photo-1558171815-175cdeb7d891?w=900&q=80",
+    title: "Lifestyle café & slow fashion",
+    category: "ambiance",
+    tags: ["Lifestyle", "Slow"],
+    shopQuery: "lifestyle",
+    size: "square",
+  },
+  {
+    id: "look-15",
+    image: "https://images.unsplash.com/photo-1539109136881-3be0616acf4b?w=900&q=80",
+    title: "Couches oversize — hiver",
+    category: "street",
+    tags: ["Oversize", "Hiver"],
+    shopQuery: "pull",
+    size: "wide",
+  },
+  {
+    id: "look-16",
+    image: "https://images.unsplash.com/photo-1434389677669-e08b4cac3105?w=900&q=80",
+    title: "Maille douce & tons pastel",
+    category: "mode",
+    tags: ["Maille", "Pastel"],
+    shopQuery: "maille",
+    size: "sm",
+  },
+  {
+    id: "look-17",
+    image: "https://images.unsplash.com/photo-1548036328-c9fa89d128fa?w=900&q=80",
+    title: "Sacs bandoulière — mix textures",
+    category: "accessoires",
+    tags: ["Sacs", "Mix"],
+    shopQuery: "bandouliere",
+    size: "tall",
+  },
+  {
+    id: "look-18",
+    image: "https://images.unsplash.com/photo-1558769132-cb1aea458c5e?w=900&q=80",
+    title: "Rayonnage & palette bois",
+    category: "ambiance",
+    tags: ["Concept store", "Bois"],
+    shopQuery: "deco",
+    size: "square",
+  },
+  {
+    id: "look-19",
+    image: "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=900&q=80",
+    title: "Portrait editorial — gold hour",
+    category: "mode",
+    tags: ["Editorial", "Portrait"],
+    shopQuery: "editorial",
+    featured: true,
+    size: "hero",
+  },
+  {
+    id: "look-20",
+    image: "https://images.unsplash.com/photo-1487222477894-8943e31ef7b2?w=900&q=80",
+    title: "Sneakers statement",
+    category: "street",
+    tags: ["Chaussures", "Limited"],
+    shopQuery: "sneakers",
+    size: "sm",
+  },
+];
+
+/** @deprecated Utiliser `inspirationLooks` */
+export const inspirations = inspirationLooks.map((l) => l.image);
 
 export const testimonials = [
   {
