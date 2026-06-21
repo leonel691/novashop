@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
+import { buildAuthHref } from "@/lib/auth-redirect";
 
 export function HeroSection() {
   return (
@@ -29,7 +30,9 @@ export function HeroSection() {
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Button asChild size="lg" className="bg-white text-nova-900 hover:bg-neutral-100">
-                <Link href="/shop">Voir la boutique</Link>
+                <Link href={buildAuthHref({ mode: "signup", next: "/shop" })}>
+                  Voir la boutique
+                </Link>
               </Button>
               <Button
                 asChild
@@ -37,7 +40,9 @@ export function HeroSection() {
                 variant="ghost"
                 className="border border-white/30 text-white hover:bg-white/10"
               >
-                <Link href="/inspiration">Tendances & looks</Link>
+                <Link href={buildAuthHref({ mode: "signup", next: "/inspiration" })}>
+                  Tendances & looks
+                </Link>
               </Button>
             </div>
           </motion.div>

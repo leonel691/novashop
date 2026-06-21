@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { AdminPageHeader } from "@/components/admin/admin-page-header";
+import { fetchAdminOrders, hasAdminApi } from "@/lib/admin-api";
 import {
   mockOrdersAdmin,
   type AdminOrderRow,
@@ -24,22 +26,46 @@ const statusLabels: Record<AdminOrderStatus, string> = {
 
 export function AdminOrdersView() {
   const [rows, setRows] = useState<AdminOrderRow[]>(mockOrdersAdmin);
+  const [live, setLive] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      if (!hasAdminApi()) return;
+      const data = await fetchAdminOrders();
+      if (cancelled || !data?.length) return;
+      setRows(
+        data.map((o) => ({
+          ...o,
+          status: (o.status as AdminOrderStatus) || "paid",
+        })),
+      );
+      setLive(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl">
-          Commandes
-        </h1>
-        <p className="mt-1 text-sm text-neutral-600">
-          Recherche et changement de statut — aligné sur le cycle .docs (pending → delivered).
-        </p>
-      </div>
+      <AdminPageHeader
+        title="Commandes"
+        description={
+          live
+            ? "Commandes issues des événements order_completed (tracking)."
+            : "File de commandes — démo locale si aucun événement en base."
+        }
+      />
 
       <Card className="border-0 shadow-md shadow-neutral-900/5 ring-1 ring-black/5">
         <CardHeader>
           <CardTitle>File des commandes</CardTitle>
-          <CardDescription>Mise à jour locale (démo) jusqu’à connexion API / webhooks.</CardDescription>
+          <CardDescription>
+            {live
+              ? "Statuts modifiables localement (persistance commandes à venir)."
+              : "Mise à jour locale (démo)."}
+          </CardDescription>
         </CardHeader>
         <CardContent className="overflow-x-auto px-0 sm:px-6">
           <table className="w-full min-w-[640px] text-left text-sm">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,8 +8,10 @@ import { categories } from "@/lib/mock-data";
 import { productStatusLabels, type ProductStatusKey } from "@/lib/admin-demo-data";
 import {
   createAdminProduct,
+  fetchAdminCategories,
   hasAdminApi,
   updateAdminProduct,
+  type AdminCategoryRow,
 } from "@/lib/admin-api";
 import { cn } from "@/lib/utils";
 
@@ -29,13 +31,31 @@ function slugify(s: string) {
     .replace(/(^-|-$)/g, "");
 }
 
-export function AdminProductForm() {
+export function AdminProductForm({ embedded = false }: { embedded?: boolean }) {
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [description, setDescription] = useState("");
   const [brand, setBrand] = useState("");
   const [status, setStatus] = useState<ProductStatusKey>("draft");
+  const [apiCategories, setApiCategories] = useState<AdminCategoryRow[] | null>(null);
   const [categoryId, setCategoryId] = useState(catalogCategories[0]?.id ?? "vetements");
+
+  useEffect(() => {
+    if (!hasAdminApi()) return;
+    fetchAdminCategories().then((cats) => {
+      if (cats?.length) {
+        setApiCategories(cats);
+        setCategoryId(cats[0].slug);
+      }
+    });
+  }, []);
+
+  const categoryOptions = useMemo(() => {
+    if (apiCategories?.length) {
+      return apiCategories.map((c) => ({ id: c.slug, label: c.name }));
+    }
+    return catalogCategories.map((c) => ({ id: c.id, label: c.label }));
+  }, [apiCategories]);
   const [currency, setCurrency] = useState("XAF");
   const [price, setPrice] = useState("");
   const [stock, setStock] = useState("0");
@@ -46,8 +66,8 @@ export function AdminProductForm() {
   );
 
   const categoryLabel = useMemo(
-    () => catalogCategories.find((c) => c.id === categoryId)?.label ?? "",
-    [categoryId],
+    () => categoryOptions.find((c) => c.id === categoryId)?.label ?? "",
+    [categoryId, categoryOptions],
   );
 
   async function handleSubmit(e: React.FormEvent) {
@@ -119,19 +139,21 @@ export function AdminProductForm() {
   }
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl">
-          Produits & articles catalogue
-        </h1>
-        <p className="mt-1 text-sm text-neutral-600">
-          Création via POST{" "}
-          <span className="font-mono text-xs">/admin/products</span>
-          {hasAdminApi()
-            ? " — API configurée."
-            : " — configurez NEXT_PUBLIC_API_BASE pour la persistance."}
-        </p>
-      </div>
+    <div className={embedded ? "space-y-0" : "space-y-8"}>
+      {!embedded ? (
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl">
+            Produits & articles catalogue
+          </h1>
+          <p className="mt-1 text-sm text-neutral-600">
+            Création via POST{" "}
+            <span className="font-mono text-xs">/admin/products</span>
+            {hasAdminApi()
+              ? " — API configurée."
+              : " — configurez NEXT_PUBLIC_API_BASE pour la persistance."}
+          </p>
+        </div>
+      ) : null}
 
       <Card className="max-w-3xl border-0 shadow-md shadow-neutral-900/5 ring-1 ring-black/5">
         <CardHeader>
@@ -187,7 +209,7 @@ export function AdminProductForm() {
                   value={categoryId}
                   onChange={(e) => setCategoryId(e.target.value)}
                 >
-                  {catalogCategories.map((c) => (
+                  {categoryOptions.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.label}
                     </option>
@@ -258,15 +280,11 @@ export function AdminProductForm() {
                 </select>
               </div>
               <div className="sm:col-span-2">
-                <label className="mb-1.5 block text-sm font-medium text-neutral-700" htmlFor="p-image">
-                  URL image principale (référence)
-                </label>
-                <Input
-                  id="p-image"
-                  type="url"
+                <ImageDropzone
+                  label="Image principale"
                   value={imageUrl}
-                  onChange={(e) => setImageUrl(e.target.value)}
-                  placeholder="https://images.unsplash.com/…"
+                  onChange={setImageUrl}
+                  hint="Glissez-déposez ou collez une URL. L’image est enregistrée comme référence (aperçu local)."
                 />
               </div>
               <div className="sm:col-span-2">

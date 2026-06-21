@@ -1,9 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Eye, EyeOff, Lock, Mail, UserRound } from "lucide-react";
+import { sanitizeRedirectPath } from "@/lib/auth-redirect";
+import { createClient } from "@/utils/supabase/client";
+import { hydrateProfileFromAuth } from "@/lib/profile-hydration";
 import { cn } from "@/lib/utils";
 
 type Mode = "login" | "signup";
@@ -17,12 +21,14 @@ function FormInput({
   type = "text",
   label,
   autoComplete,
+  disabled,
 }: {
   id: string;
   name: string;
   type?: string;
   label: string;
   autoComplete?: string;
+  disabled?: boolean;
 }) {
   return (
     <div>
@@ -35,7 +41,8 @@ function FormInput({
         type={type}
         autoComplete={autoComplete}
         placeholder={label}
-        className="h-11 w-full rounded-xl border-0 bg-neutral-100 px-4 text-sm text-neutral-900 outline-none ring-1 ring-transparent transition-[box-shadow] placeholder:text-neutral-400 focus:bg-white focus:ring-2 focus:ring-nova-800/35 sm:h-12"
+        disabled={disabled}
+        className="h-11 w-full rounded-xl border-0 bg-neutral-100 px-4 text-sm text-neutral-900 outline-none ring-1 ring-transparent transition-[box-shadow] placeholder:text-neutral-400 focus:bg-white focus:ring-2 focus:ring-nova-800/35 disabled:opacity-50 sm:h-12"
       />
     </div>
   );
@@ -53,7 +60,9 @@ function SocialRow() {
           key={s.label}
           type="button"
           aria-label={s.label}
-          className="flex size-9 shrink-0 items-center justify-center rounded-full border-2 border-neutral-200 text-xs font-bold text-neutral-500 transition-colors hover:border-nova-700/50 hover:text-nova-800 sm:size-10 sm:text-sm"
+          title="Bientôt disponible"
+          disabled
+          className="flex size-9 shrink-0 cursor-not-allowed items-center justify-center rounded-full border-2 border-neutral-200 text-xs font-bold text-neutral-400 opacity-60 sm:size-10 sm:text-sm"
         >
           {s.char}
         </button>
@@ -76,81 +85,256 @@ function useIsDesktop(breakpointPx = 768) {
   return isDesktop;
 }
 
-export function AuthSplitPage() {
-  const [mode, setMode] = useState<Mode>("login");
+export function AuthSplitPage({
+  initialMode = "login",
+  defaultNext,
+  urlError,
+}: {
+  initialMode?: Mode;
+  defaultNext?: string;
+  urlError?: string;
+}) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const nextQs = searchParams.get("next");
+
+  const loginRedirect = useMemo(
+    () => sanitizeRedirectPath(nextQs ?? defaultNext ?? null, "/"),
+    [nextQs, defaultNext],
+  );
+
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [showSignupPassword, setShowSignupPassword] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+  const [pending, setPending] = useState(false);
   const isDesktop = useIsDesktop();
+
+  const signupRedirect = loginRedirect;
+
+  useEffect(() => {
+    if (urlError) {
+      setMessage({
+        kind: "err",
+        text: decodeURIComponent(urlError),
+      });
+    }
+  }, [urlError]);
+
+  useEffect(() => {
+    const supabase = createClient();
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session) {
+        router.replace(loginRedirect);
+      }
+    });
+  }, [router, loginRedirect]);
+
+  function syncAuthUrl(nextMode: Mode) {
+    const params = new URLSearchParams(searchParams.toString());
+    if (nextMode === "signup") params.set("mode", "signup");
+    else params.delete("mode");
+    if (!params.has("next") && loginRedirect !== "/") {
+      params.set("next", loginRedirect);
+    }
+    const qs = params.toString();
+    router.replace(qs ? `/auth?${qs}` : "/auth", { scroll: false });
+  }
 
   function goLogin() {
     setMode("login");
     setMessage(null);
+    syncAuthUrl("login");
   }
 
   function goSignup() {
     setMode("signup");
     setMessage(null);
+    syncAuthUrl("signup");
   }
 
-  function handleSubmitLogin(e: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmitLogin(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setMessage(
-      "Connexion : branchez ici l’API d’authentification (JWT + refresh, .docs).",
-    );
+    setMessage(null);
+    const form = e.currentTarget;
+    const fd = new FormData(form);
+    const email = String(fd.get("email") ?? "").trim();
+    const password = String(fd.get("password") ?? "");
+
+    if (!email || !password) {
+      setMessage({ kind: "err", text: "Renseignez l’e-mail et le mot de passe." });
+      return;
+    }
+
+    setPending(true);
+    const supabase = createClient();
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    setPending(false);
+
+    if (error) {
+      setMessage({ kind: "err", text: error.message });
+      return;
+    }
+
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    if (session?.access_token) {
+      await hydrateProfileFromAuth(session.access_token, session.user);
+    }
+
+    router.push(loginRedirect);
+    router.refresh();
   }
 
-  function handleSubmitSignup(e: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmitSignup(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setMessage(
-      "Inscription : créez le compte côté serveur puis email de vérification (FR-001).",
-    );
+    setMessage(null);
+    const form = e.currentTarget;
+    const fd = new FormData(form);
+    const name = String(fd.get("name") ?? "").trim();
+    const email = String(fd.get("email") ?? "").trim();
+    const password = String(fd.get("password") ?? "");
+
+    if (!email || !password || password.length < 6) {
+      setMessage({
+        kind: "err",
+        text: "E-mail valide et mot de passe d’au moins 6 caractères requis.",
+      });
+      return;
+    }
+
+    const origin = window.location.origin;
+    const callback = `${origin}/auth/callback?next=${encodeURIComponent(signupRedirect)}`;
+
+    setPending(true);
+    const supabase = createClient();
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        emailRedirectTo: callback,
+        data: {
+          full_name: name || undefined,
+        },
+      },
+    });
+    setPending(false);
+
+    if (error) {
+      setMessage({ kind: "err", text: error.message });
+      return;
+    }
+
+    if (data.session) {
+      if (data.session.access_token) {
+        await hydrateProfileFromAuth(data.session.access_token, data.session.user);
+      }
+      setMessage({
+        kind: "ok",
+        text: "Compte créé. Redirection…",
+      });
+      router.push(signupRedirect);
+      router.refresh();
+      return;
+    }
+
+    setMessage({
+      kind: "ok",
+      text: "Consultez votre boîte mail pour confirmer votre compte. Après validation, vous serez redirigé vers la page choisie.",
+    });
   }
 
   const slideTransition = { type: "spring" as const, stiffness: 300, damping: 32 };
+  const cardShell = cn(
+    "relative w-full overflow-hidden rounded-xl bg-white shadow-xl shadow-neutral-900/10 ring-1 ring-black/5",
+    "sm:rounded-2xl md:rounded-3xl",
+    "min-h-[min(380px,calc(100dvh-7rem))] max-h-[min(580px,calc(100dvh-7rem))]",
+    "sm:max-h-[min(620px,calc(100dvh-7.5rem))] lg:max-h-[min(660px,calc(100dvh-8rem))]",
+  );
+  const columnClass =
+    "relative flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 py-5 sm:px-8 sm:py-7 md:w-1/2 md:px-10 md:py-9 lg:px-12 lg:py-10";
 
   return (
-    <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center px-3 py-8 sm:px-4 sm:py-14">
-      <div className="relative w-full max-w-4xl">
+    <div className="flex w-full flex-col items-center justify-center px-3 py-4 sm:px-5 sm:py-6 md:px-6 lg:px-8">
+      <div className="relative mx-auto w-full max-w-full sm:max-w-2xl md:max-w-4xl lg:max-w-6xl xl:max-w-7xl">
         <Link
           href="/"
-          className="absolute -top-1 right-0 z-30 text-xs font-medium text-neutral-500 underline-offset-2 hover:text-neutral-900 hover:underline sm:-top-2"
+          className="absolute right-0 top-0 z-30 text-xs font-medium text-neutral-500 underline-offset-2 hover:text-neutral-900 hover:underline sm:text-sm"
         >
           ← Accueil
         </Link>
+
+        {(nextQs || defaultNext) && (
+          <p className="pr-24 pt-1 text-left text-[11px] text-neutral-500 sm:text-xs">
+            Après connexion ou inscription :{" "}
+            <span className="font-medium text-neutral-700">{loginRedirect}</span>
+          </p>
+        )}
 
         <p className="sr-only" aria-live="polite">
           {mode === "login" ? "Mode connexion" : "Mode inscription"}
         </p>
 
         <div
-          className="relative mt-7 min-h-[540px] overflow-hidden rounded-3xl bg-white shadow-2xl shadow-neutral-900/20 ring-1 ring-black/5 sm:mt-8 sm:min-h-[480px] md:mt-6 md:min-h-[460px]"
+          className={cn("mt-3 sm:mt-4", cardShell)}
           role="region"
           aria-label="Authentification NovaShop"
         >
-          {/* Formulaires — deux moitiés */}
-          <div className="absolute inset-0 flex flex-col md:flex-row">
-            {/* Connexion — gauche (haut sur mobile) */}
+          <div className="flex min-h-0 flex-col md:flex-row">
             <div
-              className="relative flex min-h-[240px] flex-1 flex-col justify-center px-5 py-8 sm:px-8 sm:py-10 md:min-h-0 md:w-1/2 md:py-12 md:pl-8 md:pr-10 lg:pl-10 lg:pr-12"
+              className={cn(
+                "flex shrink-0 flex-col items-center justify-center px-4 py-4 text-center text-white sm:px-6 sm:py-5 md:hidden",
+                gradientPanel,
+              )}
             >
+              {mode === "login" ? (
+                <>
+                  <h3 className="text-xl font-bold">Bonjour !</h3>
+                  <p className="mt-2 text-sm text-white/90">Créez votre compte NovaShop.</p>
+                  <button type="button" onClick={goSignup} className="mt-5 rounded-full border-2 border-white px-8 py-2.5 text-xs font-bold uppercase text-white">
+                    S’inscrire
+                  </button>
+                </>
+              ) : (
+                <>
+                  <h3 className="text-xl font-bold">Content de vous revoir</h3>
+                  <p className="mt-2 text-sm text-white/90">Connectez-vous à votre espace.</p>
+                  <button type="button" onClick={goLogin} className="mt-5 rounded-full border-2 border-white px-8 py-2.5 text-xs font-bold uppercase text-white">
+                    Se connecter
+                  </button>
+                </>
+              )}
+            </div>
+
+            <div className={cn(columnClass, mode === "signup" && "hidden md:flex")}>
               <div
                 className={cn(
                   "transition-opacity duration-300",
                   mode === "signup" && "pointer-events-none opacity-25 md:opacity-30",
                 )}
               >
-                <h2 className="text-center text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl">
+                <h2 className="text-center text-xl font-bold tracking-tight text-neutral-900 sm:text-2xl lg:text-3xl">
                   Connexion
                 </h2>
-                <div className="mt-5 sm:mt-6">
+                <div className="mt-3 sm:mt-4">
                   <SocialRow />
                 </div>
-                <p className="mt-4 text-center text-[11px] font-medium text-neutral-400 sm:text-xs">
+                <p className="mt-3 text-center text-[11px] font-medium text-neutral-400 sm:text-xs">
                   ou utilisez votre compte
                 </p>
-                <form className="mt-5 space-y-3 sm:mt-6 sm:space-y-4" onSubmit={handleSubmitLogin}>
-                  <FormInput id="login-email" name="email" type="email" label="Email" autoComplete="email" />
+                <form
+                  className="mt-4 space-y-2.5 sm:mt-5 sm:space-y-3"
+                  onSubmit={handleSubmitLogin}
+                >
+                  <FormInput
+                    id="login-email"
+                    name="email"
+                    type="email"
+                    label="Email"
+                    autoComplete="email"
+                    disabled={pending}
+                  />
                   <div className="relative">
                     <label htmlFor="login-password" className="sr-only">
                       Mot de passe
@@ -161,7 +345,8 @@ export function AuthSplitPage() {
                       type={showLoginPassword ? "text" : "password"}
                       autoComplete="current-password"
                       placeholder="Mot de passe"
-                      className="h-11 w-full rounded-xl border-0 bg-neutral-100 py-1 pl-4 pr-11 text-sm text-neutral-900 outline-none ring-1 ring-transparent transition-[box-shadow] placeholder:text-neutral-400 focus:bg-white focus:ring-2 focus:ring-nova-800/35 sm:h-12"
+                      disabled={pending}
+                      className="h-11 w-full rounded-xl border-0 bg-neutral-100 py-1 pl-4 pr-11 text-sm text-neutral-900 outline-none ring-1 ring-transparent transition-[box-shadow] placeholder:text-neutral-400 focus:bg-white focus:ring-2 focus:ring-nova-800/35 disabled:opacity-50 sm:h-12"
                     />
                     <button
                       type="button"
@@ -183,26 +368,38 @@ export function AuthSplitPage() {
                     </button>
                   </p>
                   {mode === "login" && message ? (
-                    <p className="rounded-xl bg-nova-surface px-3 py-2 text-center text-[11px] text-nova-900 ring-1 ring-nova-800/20 sm:text-xs">
-                      {message}
+                    <p
+                      className={cn(
+                        "rounded-xl px-3 py-2 text-center text-[11px] ring-1 sm:text-xs",
+                        message.kind === "ok"
+                          ? "bg-emerald-50 text-emerald-900 ring-emerald-800/20"
+                          : "bg-nova-surface text-nova-900 ring-nova-800/20",
+                      )}
+                    >
+                      {message.text}
                     </p>
                   ) : null}
                   <button
                     type="submit"
+                    disabled={pending}
                     className={cn(
                       "h-11 w-full rounded-full text-xs font-bold uppercase tracking-wide text-white shadow-lg shadow-nova-900/25 transition-[transform,box-shadow] hover:shadow-xl hover:shadow-nova-900/30 active:scale-[0.99] sm:h-12 sm:text-sm",
                       "bg-gradient-to-r from-nova-900 to-nova-700 hover:from-nova-800 hover:to-nova-700",
+                      "disabled:opacity-60",
                     )}
                   >
-                    Se connecter
+                    {pending ? "Connexion…" : "Se connecter"}
                   </button>
                 </form>
               </div>
             </div>
 
-            {/* Inscription — droite (bas sur mobile) */}
             <div
-              className="relative flex min-h-[240px] flex-1 flex-col justify-center border-t border-neutral-100 px-5 py-8 sm:px-8 sm:py-10 md:min-h-0 md:w-1/2 md:border-l md:border-t-0 md:border-neutral-100 md:py-12 md:pl-10 md:pr-8 lg:pl-12 lg:pr-10"
+              className={cn(
+                columnClass,
+                "border-t border-neutral-100 md:border-l md:border-t-0 md:border-neutral-100",
+                mode === "login" && "hidden md:flex",
+              )}
             >
               <div
                 className={cn(
@@ -210,16 +407,19 @@ export function AuthSplitPage() {
                   mode === "login" && "pointer-events-none opacity-25 md:opacity-30",
                 )}
               >
-                <h2 className="text-center text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl">
+                <h2 className="text-center text-xl font-bold tracking-tight text-neutral-900 sm:text-2xl lg:text-3xl">
                   Créer un compte
                 </h2>
-                <div className="mt-5 sm:mt-6">
+                <div className="mt-3 sm:mt-4">
                   <SocialRow />
                 </div>
-                <p className="mt-4 text-center text-[11px] font-medium text-neutral-400 sm:text-xs">
+                <p className="mt-3 text-center text-[11px] font-medium text-neutral-400 sm:text-xs">
                   ou inscrivez-vous avec votre e-mail
                 </p>
-                <form className="mt-5 space-y-3 sm:mt-6 sm:space-y-4" onSubmit={handleSubmitSignup}>
+                <form
+                  className="mt-4 flex flex-col gap-2.5 sm:mt-5 sm:gap-3"
+                  onSubmit={handleSubmitSignup}
+                >
                   <div className="relative">
                     <label htmlFor="signup-name" className="sr-only">
                       Nom
@@ -230,7 +430,8 @@ export function AuthSplitPage() {
                       name="name"
                       autoComplete="name"
                       placeholder="Nom complet"
-                      className="h-11 w-full rounded-xl border-0 bg-neutral-100 py-1 pl-10 pr-4 text-sm text-neutral-900 outline-none ring-1 ring-transparent transition-[box-shadow] placeholder:text-neutral-400 focus:bg-white focus:ring-2 focus:ring-nova-800/35 sm:h-12 sm:pl-11"
+                      disabled={pending}
+                      className="h-11 w-full rounded-xl border-0 bg-neutral-100 py-1 pl-10 pr-4 text-sm text-neutral-900 outline-none ring-1 ring-transparent transition-[box-shadow] placeholder:text-neutral-400 focus:bg-white focus:ring-2 focus:ring-nova-800/35 disabled:opacity-50 sm:h-12 sm:pl-11"
                     />
                   </div>
                   <div className="relative">
@@ -244,7 +445,8 @@ export function AuthSplitPage() {
                       type="email"
                       autoComplete="email"
                       placeholder="Email"
-                      className="h-11 w-full rounded-xl border-0 bg-neutral-100 py-1 pl-10 pr-4 text-sm text-neutral-900 outline-none ring-1 ring-transparent transition-[box-shadow] placeholder:text-neutral-400 focus:bg-white focus:ring-2 focus:ring-nova-800/35 sm:h-12 sm:pl-11"
+                      disabled={pending}
+                      className="h-11 w-full rounded-xl border-0 bg-neutral-100 py-1 pl-10 pr-4 text-sm text-neutral-900 outline-none ring-1 ring-transparent transition-[box-shadow] placeholder:text-neutral-400 focus:bg-white focus:ring-2 focus:ring-nova-800/35 disabled:opacity-50 sm:h-12 sm:pl-11"
                     />
                   </div>
                   <div className="relative">
@@ -258,7 +460,8 @@ export function AuthSplitPage() {
                       type={showSignupPassword ? "text" : "password"}
                       autoComplete="new-password"
                       placeholder="Mot de passe"
-                      className="h-11 w-full rounded-xl border-0 bg-neutral-100 py-1 pl-10 pr-11 text-sm text-neutral-900 outline-none ring-1 ring-transparent transition-[box-shadow] placeholder:text-neutral-400 focus:bg-white focus:ring-2 focus:ring-nova-800/35 sm:h-12 sm:pl-11"
+                      disabled={pending}
+                      className="h-11 w-full rounded-xl border-0 bg-neutral-100 py-1 pl-10 pr-11 text-sm text-neutral-900 outline-none ring-1 ring-transparent transition-[box-shadow] placeholder:text-neutral-400 focus:bg-white focus:ring-2 focus:ring-nova-800/35 disabled:opacity-50 sm:h-12 sm:pl-11"
                     />
                     <button
                       type="button"
@@ -271,37 +474,46 @@ export function AuthSplitPage() {
                       {showSignupPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                     </button>
                   </div>
+
                   {mode === "signup" && message ? (
-                    <p className="rounded-xl bg-nova-surface px-3 py-2 text-center text-[11px] text-nova-900 ring-1 ring-nova-800/20 sm:text-xs">
-                      {message}
+                    <p
+                      className={cn(
+                        "shrink-0 rounded-xl px-3 py-2 text-center text-[11px] ring-1 sm:text-xs",
+                        message.kind === "ok"
+                          ? "bg-emerald-50 text-emerald-900 ring-emerald-800/20"
+                          : "bg-nova-surface text-nova-900 ring-nova-800/20",
+                      )}
+                    >
+                      {message.text}
                     </p>
                   ) : null}
                   <button
                     type="submit"
+                    disabled={pending}
                     className={cn(
-                      "h-11 w-full rounded-full text-xs font-bold uppercase tracking-wide text-white shadow-lg shadow-nova-900/25 transition-[transform,box-shadow] hover:shadow-xl hover:shadow-nova-900/30 active:scale-[0.99] sm:h-12 sm:text-sm",
+                      "mt-1 h-11 w-full shrink-0 rounded-full text-xs font-bold uppercase tracking-wide text-white shadow-lg shadow-nova-900/25 transition-[transform,box-shadow] hover:shadow-xl hover:shadow-nova-900/30 active:scale-[0.99] sm:h-12 sm:text-sm",
                       "bg-gradient-to-r from-nova-900 to-nova-700 hover:from-nova-800 hover:to-nova-700",
+                      "disabled:opacity-60",
                     )}
                   >
-                    S’inscrire
+                    {pending ? "Inscription…" : "S’inscrire"}
                   </button>
                 </form>
               </div>
             </div>
           </div>
 
-          {/* Panneau dégradé — glisse horizontalement (desktop) ou verticalement (mobile) */}
           <motion.div
             className={cn(
-              "absolute left-0 top-0 z-20 flex w-full flex-col items-center justify-center px-6 text-center text-white sm:px-8",
-              "h-1/2 md:h-full md:w-1/2",
+              "pointer-events-none absolute left-0 top-0 z-20 hidden w-full flex-col items-center justify-center px-6 text-center text-white sm:px-8 md:flex",
+              "md:h-full md:w-1/2",
               gradientPanel,
             )}
             initial={false}
             animate={
               isDesktop
                 ? { x: mode === "login" ? "100%" : "0%", y: "0%" }
-                : { x: "0%", y: mode === "login" ? "100%" : "0%" }
+                : { x: "0%", y: "0%" }
             }
             transition={slideTransition}
           >
@@ -323,7 +535,7 @@ export function AuthSplitPage() {
                     <button
                       type="button"
                       onClick={goSignup}
-                      className="mt-8 rounded-full border-2 border-white bg-transparent px-10 py-3 text-xs font-bold uppercase tracking-widest text-white transition-[background-color,color,transform] hover:bg-white hover:text-nova-900 active:scale-[0.98] sm:mt-10 sm:text-sm"
+                      className="pointer-events-auto mt-8 rounded-full border-2 border-white bg-transparent px-10 py-3 text-xs font-bold uppercase tracking-widest text-white transition-[background-color,color,transform] hover:bg-white hover:text-nova-900 active:scale-[0.98] sm:mt-10 sm:text-sm"
                     >
                       S’inscrire
                     </button>
@@ -344,7 +556,7 @@ export function AuthSplitPage() {
                     <button
                       type="button"
                       onClick={goLogin}
-                      className="mt-8 rounded-full border-2 border-white bg-transparent px-10 py-3 text-xs font-bold uppercase tracking-widest text-white transition-[background-color,color,transform] hover:bg-white hover:text-nova-900 active:scale-[0.98] sm:mt-10 sm:text-sm"
+                      className="pointer-events-auto mt-8 rounded-full border-2 border-white bg-transparent px-10 py-3 text-xs font-bold uppercase tracking-widest text-white transition-[background-color,color,transform] hover:bg-white hover:text-nova-900 active:scale-[0.98] sm:mt-10 sm:text-sm"
                     >
                       Se connecter
                     </button>

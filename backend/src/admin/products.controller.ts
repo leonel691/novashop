@@ -26,4 +26,3 @@ export class AdminProductsController {
     return this.admin.updateAdminProduct(id, body);
   }
 }
-

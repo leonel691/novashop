@@ -4,14 +4,19 @@
   "private": true,
   "main": "dist/main.js",
   "scripts": {
-    "dev": "node --enable-source-maps -r ts-node/register -r tsconfig-paths/register src/main.ts",
+    "dev": "nodemon",
+    "dev:once": "node --enable-source-maps -r ts-node/register -r tsconfig-paths/register src/main.ts",
     "build": "tsc -p tsconfig.json",
     "start": "node --enable-source-maps dist/main.js",
+    "db:up": "docker compose --project-directory .. --env-file ../.env.docker -f ../docker-compose.yml up -d postgres redis",
+    "db:down": "docker compose --project-directory .. --env-file ../.env.docker -f ../docker-compose.yml stop postgres redis",
+    "db:check": "prisma db execute --stdin --schema prisma/schema.prisma < ../scripts/db-check.sql",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate deploy",
     "prisma:push": "prisma db push",
     "prisma:studio": "prisma studio",
-    "seed": "node -r ts-node/register -r tsconfig-paths/register prisma/seed.ts"
+    "seed": "node -r ts-node/register -r tsconfig-paths/register prisma/seed.ts",
+    "test:health": "node -e \"const b=process.env.APP_URL||'http://localhost:4000';fetch(b+'/api/v1/health').then(r=>{if(!r.ok)process.exit(1);return r.text()}).then(t=>console.log(t)).catch(e=>{console.error(e);process.exit(1)})\""
   },
   "engines": {
     "node": ">=22"
@@ -39,9 +44,10 @@
     "@nestjs/cli": "^11.0.21",
     "@nestjs/schematics": "^11.1.0",
     "@types/node": "^20.19.17",
+    "nodemon": "^3.1.14",
+    "prisma": "^6.19.3",
     "ts-node": "^10.9.2",
     "tsconfig-paths": "^4.2.0",
-    "typescript": "^5.9.3",
-    "prisma": "^6.19.3"
+    "typescript": "^5.9.3"
   }
 }

@@ -27,6 +27,24 @@ export class AdminAnalyticsController {
     return this.admin.topProducts();
   }
 
+  @Get("events")
+  @ApiOkResponse({ description: "Événements tracking récents" })
+  recentEvents() {
+    return this.admin.listRecentEvents();
+  }
+
+  @Get("channels")
+  @ApiOkResponse({ description: "Répartition par canal" })
+  channels() {
+    return this.admin.analyticsChannels();
+  }
+
+  @Get("sales-series")
+  @ApiOkResponse({ description: "Série CA / commandes sur 7 jours" })
+  salesSeries() {
+    return this.admin.analyticsSalesSeries();
+  }
+
   @Get("export")
   async exportData(
     @Query("format") format: "csv" | "json" = "json",

@@ -2,28 +2,39 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, Search, ShoppingBag, UserRound } from "lucide-react";
+import type { Session } from "@supabase/supabase-js";
+import { Home, Search, ShoppingBag } from "lucide-react";
+import { CountBadge } from "@/components/ui/count-badge";
+import { ProfileAuthControl } from "@/components/layout/profile-auth-control";
+import { useMounted } from "@/lib/hooks/use-mounted";
+import { useSupabaseSession } from "@/lib/hooks/use-supabase-session";
 import { cn } from "@/lib/utils";
 import { useShoppingStore } from "@/lib/stores/use-shopping";
 
-const baseItems = [
+const navItems = [
   { href: "/", label: "Accueil", icon: Home, badge: false as const },
   { href: "/shop", label: "Recherche", icon: Search, badge: false as const },
   { href: "/panier", label: "Panier", icon: ShoppingBag, badge: true as const },
-  { href: "/profil", label: "Profil", icon: UserRound, badge: false as const },
-];
+] as const;
 
-function isDockItemActive(href: string, pathname: string) {
+function isNavActive(href: string, pathname: string) {
   if (href === "/") return pathname === "/";
   if (href === "/shop") return pathname === "/shop";
   if (href === "/panier") return pathname === "/panier";
-  if (href === "/profil") return pathname === "/profil";
   return pathname === href;
+}
+
+function isProfileDockActive(pathname: string, session: Session | null, mounted: boolean) {
+  if (mounted && session) return pathname === "/profil";
+  return pathname === "/auth" || pathname.startsWith("/auth/");
 }
 
 export function MobileDock() {
   const pathname = usePathname();
+  const mounted = useMounted();
   const cartCount = useShoppingStore((s) => s.cartItemCount());
+  const session = useSupabaseSession();
+  const profileActive = isProfileDockActive(pathname, session, mounted);
 
   return (
     <nav
@@ -31,9 +42,9 @@ export function MobileDock() {
       aria-label="Navigation mobile"
     >
       <div className="flex items-center justify-between gap-1 rounded-2xl bg-white px-1 py-1.5 ring-1 ring-neutral-200/80">
-        {baseItems.map(({ href, label, icon: Icon, badge }) => {
-          const active = isDockItemActive(href, pathname);
-          const showCartBadge = badge && href === "/panier" && cartCount > 0;
+        {navItems.map(({ href, label, icon: Icon, badge }) => {
+          const active = isNavActive(href, pathname);
+          const showCartBadge = badge && href === "/panier";
           return (
             <Link
               key={label}
@@ -49,20 +60,19 @@ export function MobileDock() {
               <span className="relative flex size-5 items-center justify-center">
                 <Icon className="size-5 stroke-[1.9]" />
                 {showCartBadge ? (
-                  <span
-                    className={cn(
-                      "absolute -right-1.5 -top-1.5 flex min-w-[16px] items-center justify-center rounded-full bg-red-500 px-0.5 text-[9px] font-bold leading-none text-white ring-2",
-                      active ? "ring-neutral-900" : "ring-white",
-                    )}
-                  >
-                    {cartCount > 9 ? "9+" : cartCount}
-                  </span>
+                  <CountBadge
+                    count={cartCount}
+                    max={9}
+                    className="-right-1.5 -top-1.5 min-w-[16px] px-0.5 text-[9px] leading-none"
+                    ringClassName={active ? "ring-neutral-900" : "ring-white"}
+                  />
                 ) : null}
               </span>
               {active ? <span className="text-xs font-semibold">{label}</span> : null}
             </Link>
           );
         })}
+        <ProfileAuthControl variant="dock" dockActive={profileActive} />
       </div>
       <div className="mx-auto mt-2.5 h-1 w-28 rounded-full bg-neutral-400/80" />
     </nav>

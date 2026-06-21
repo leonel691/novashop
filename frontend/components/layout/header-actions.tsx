@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Heart, Search, ShoppingBag, UserRound } from "lucide-react";
+import { Heart, Search, ShoppingBag } from "lucide-react";
+import { ProfileAuthControl } from "@/components/layout/profile-auth-control";
 import { Button } from "@/components/ui/button";
+import { CountBadge } from "@/components/ui/count-badge";
 import { cn } from "@/lib/utils";
 import { useShoppingStore } from "@/lib/stores/use-shopping";
 
@@ -18,7 +20,6 @@ export function HeaderActions() {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const inputRef = useRef<HTMLInputElement | null>(null);
-
   useEffect(() => {
     if (!open) return;
     const t = window.setTimeout(() => inputRef.current?.focus(), 0);
@@ -97,29 +98,10 @@ export function HeaderActions() {
       >
         <Link href="/panier">
           <ShoppingBag className="size-5 stroke-[1.75]" />
-          {count > 0 ? (
-            <span
-              className={cn(
-                "absolute -right-0.5 -top-0.5 flex min-w-[18px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white shadow-md ring-2 ring-white",
-                count > 0 && "cart-badge-pulse",
-              )}
-            >
-              {count > 99 ? "99+" : count}
-            </span>
-          ) : null}
+          <CountBadge count={count} className="cart-badge-pulse" />
         </Link>
       </Button>
-      <Button
-        variant="ghost"
-        size="icon"
-        className={cn(headerIconBtn, "rounded-full")}
-        aria-label="Profil"
-        asChild
-      >
-        <Link href="/profil">
-          <UserRound className="size-5 stroke-[1.75]" />
-        </Link>
-      </Button>
+      <ProfileAuthControl variant="header" />
     </div>
   );
 }

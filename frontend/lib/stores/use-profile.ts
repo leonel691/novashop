@@ -14,6 +14,7 @@ type ProfileState = {
   avatarUrl: string;
   updateProfile: (payload: ProfileForm) => void;
   setAvatarUrl: (url: string) => void;
+  resetToGuest: () => void;
 };
 
 const defaultAvatar =
@@ -39,6 +40,15 @@ export const useProfileStore = create<ProfileState>()(
       avatarUrl: defaultAvatar,
       updateProfile: (payload) => set({ profile: payload }),
       setAvatarUrl: (url) => set({ avatarUrl: url }),
+      resetToGuest: () =>
+        set({
+          profile: {
+            fullName: "Invité NovaShop",
+            email: "guest@novashop.cm",
+            phone: "+237",
+          },
+          avatarUrl: defaultAvatar,
+        }),
     }),
     { name: "novashop-profile-v1" },
   ),

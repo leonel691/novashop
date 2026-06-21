@@ -1,3 +1,6 @@
+# Lancer depuis la racine du dépôt :
+#   docker compose --env-file .env.docker up -d postgres redis
+# Ou depuis backend/ : npm run db:up
 services:
   postgres:
     image: postgres:16-alpine
@@ -5,8 +8,9 @@ services:
       POSTGRES_DB: novashop
       POSTGRES_USER: novashop
       POSTGRES_PASSWORD: novashop
+    # Port hôte 5433 par défaut (évite conflit avec Postgres système sur 5432)
     ports:
-      - "5432:5432"
+      - "${POSTGRES_HOST_PORT:-5433}:5432"
     volumes:
       - novashop_pg:/var/lib/postgresql/data
 
@@ -23,6 +27,8 @@ services:
       APP_URL: http://localhost:4000
       DATABASE_URL: postgresql://novashop:novashop@postgres:5432/novashop?schema=public
       JWT_SECRET: dev_only_change_me
+      # Dashboard Supabase → Settings → API → JWT Secret (pour valider les access_token côté API)
+      SUPABASE_JWT_SECRET: ${SUPABASE_JWT_SECRET:-}
     depends_on:
       - postgres
       - redis

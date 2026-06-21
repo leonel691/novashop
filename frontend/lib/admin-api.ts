@@ -154,6 +154,74 @@ export async function patchAdminStock(variantId: string, delta: number) {
   );
 }
 
+export type AdminClientRow = {
+  id: string;
+  email: string;
+  fullName: string | null;
+  lastLoginAt: string | null;
+  createdAt: string;
+};
+
+export type AdminTrackingEventRow = {
+  id: string;
+  name: string;
+  session: string;
+  channel: string;
+  device: string;
+  at: string;
+};
+
+export type AdminChannelSlice = {
+  name: string;
+  value: number;
+  color: string;
+  count: number;
+};
+
+export type AdminSalesPoint = { label: string; revenue: number; orders: number };
+
+export type AdminCategoryRow = { id: string; slug: string; name: string };
+
+export type AdminOrderApiRow = {
+  id: string;
+  number: string;
+  customer: string;
+  total: number;
+  currency: string;
+  status: string;
+  createdAt: string;
+};
+
+export async function fetchAdminClients(): Promise<AdminClientRow[] | null> {
+  return getJson<AdminClientRow[]>("/admin/clients");
+}
+
+export async function fetchAdminRecentEvents(): Promise<AdminTrackingEventRow[] | null> {
+  return getJson<AdminTrackingEventRow[]>("/admin/analytics/events");
+}
+
+export async function fetchAdminChannels(): Promise<AdminChannelSlice[] | null> {
+  return getJson<AdminChannelSlice[]>("/admin/analytics/channels");
+}
+
+export async function fetchAdminSalesSeries(): Promise<AdminSalesPoint[] | null> {
+  return getJson<AdminSalesPoint[]>("/admin/analytics/sales-series");
+}
+
+export async function fetchAdminCategories(): Promise<AdminCategoryRow[] | null> {
+  return getJson<AdminCategoryRow[]>("/admin/categories");
+}
+
+export async function fetchAdminOrders(): Promise<AdminOrderApiRow[] | null> {
+  return getJson<AdminOrderApiRow[]>("/admin/orders");
+}
+
+export function adminExportUrl(format: "csv" | "json" = "csv"): string | null {
+  const base = apiBase();
+  if (!base) return null;
+  return `${base.replace(/\/$/, "")}/admin/analytics/export?format=${format}`;
+}
+
 export function hasAdminApi(): boolean {
   return Boolean(apiBase());
 }

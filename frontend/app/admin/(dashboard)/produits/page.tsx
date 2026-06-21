@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import { AdminProductForm } from "@/components/admin/admin-product-form";
+import { AdminProductsPage } from "@/components/admin/admin-products-page";
 
 export const metadata: Metadata = {
   title: "Produits",
 };
 
-export default function AdminProductsPage() {
-  return <AdminProductForm />;
+export default function AdminProductsRoute() {
+  return <AdminProductsPage />;
 }

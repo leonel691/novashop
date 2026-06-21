@@ -5,9 +5,11 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { TrendingUp } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { AdminSalesChart } from "@/components/admin/admin-sales-chart";
 import {
   fetchAdminOverview,
+  fetchAdminSalesSeries,
   fetchAdminTopProducts,
   hasAdminApi,
   type AdminTopProduct,
@@ -25,14 +27,16 @@ export function AdminOverview() {
     ReturnType<typeof fetchAdminOverview>
   > | null>(null);
   const [topRemote, setTopRemote] = useState<AdminTopProduct[] | null>(null);
+  const [chartSeries, setChartSeries] = useState(salesSeries);
 
   useEffect(() => {
     let cancelled = false;
     async function load() {
       if (!hasAdminApi()) return;
-      const [ov, tp] = await Promise.all([
+      const [ov, tp, series] = await Promise.all([
         fetchAdminOverview(),
         fetchAdminTopProducts(),
+        fetchAdminSalesSeries(),
       ]);
       if (cancelled) return;
       if (ov && tp) {
@@ -40,6 +44,7 @@ export function AdminOverview() {
         setTopRemote(tp);
         setLive(true);
       }
+      if (series?.length) setChartSeries(series);
     }
     load();
     return () => {
@@ -84,26 +89,14 @@ export function AdminOverview() {
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl">
-          Vue d’ensemble
-        </h1>
-        <p className="mt-1 text-sm text-neutral-600">
-          {live ? (
-            <>
-              Données live depuis l’API (
-              <span className="font-mono text-xs">NEXT_PUBLIC_API_BASE</span>
-              ). Graphique temporel : démo.
-            </>
-          ) : (
-            <>
-              Suivi des ventes — données de démonstration (
-              <span className="font-mono text-xs">NEXT_PUBLIC_API_BASE</span> absent ou API
-              indisponible).
-            </>
-          )}
-        </p>
-      </div>
+      <AdminPageHeader
+        title="Vue d’ensemble"
+        description={
+          live
+            ? "KPIs et top produits depuis l’API — graphique 7 jours basé sur le tracking."
+            : "Données de démonstration tant que l’API est indisponible."
+        }
+      />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Card className="border-0 shadow-md shadow-neutral-900/5 ring-1 ring-black/5">
@@ -175,7 +168,7 @@ export function AdminOverview() {
               <CardTitle className="text-lg">Analytique des ventes</CardTitle>
               <p className="text-sm text-neutral-500">
                 {live
-                  ? "Série hebdomadaire encore en démo (pas d’endpoint série temps réel)."
+                  ? "Série sur 7 jours (événements order_completed)."
                   : "CA sur la dernière semaine (démo)"}
               </p>
             </div>
@@ -184,7 +177,7 @@ export function AdminOverview() {
             </span>
           </CardHeader>
           <CardContent>
-            <AdminSalesChart data={salesSeries} />
+            <AdminSalesChart data={chartSeries} />
           </CardContent>
         </Card>
 

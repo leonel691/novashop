@@ -1,19 +1,10 @@
 import type { Metadata } from "next";
-import { AdminModulePlaceholder } from "@/components/admin/admin-module-placeholder";
+import { AdminSettingsView } from "@/components/admin/admin-settings-view";
 
 export const metadata: Metadata = {
   title: "Paramètres",
 };
 
 export default function AdminSettingsPage() {
-  return (
-    <AdminModulePlaceholder
-      title="Paramètres boutique"
-      description="Devises actives, arrondis, SEO, webhooks paiement et MFA admin (FR-025, .docs D)."
-      docRefs={[
-        "ExchangeRate — taux de conversion (FR-035)",
-        "AuditLog — journalisation des actions admin",
-      ]}
-    />
-  );
+  return <AdminSettingsView />;
 }

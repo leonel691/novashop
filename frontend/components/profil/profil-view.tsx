@@ -2,22 +2,36 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import {
-  Camera,
   Heart,
+  LogOut,
   MapPin,
   Package,
   Settings,
   ShoppingBag,
 } from "lucide-react";
+import { createClient } from "@/utils/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { ImageDropzone } from "@/components/ui/image-dropzone";
+import { ProfileAccountSettings } from "@/components/profil/profile-account-settings";
+import { useBackendProfile } from "@/lib/hooks/use-backend-profile";
+import { useMounted } from "@/lib/hooks/use-mounted";
+import { useSupabaseSession } from "@/lib/hooks/use-supabase-session";
 import { avatarOptions, useProfileStore } from "@/lib/stores/use-profile";
 import { useShoppingStore } from "@/lib/stores/use-shopping";
 
 export function ProfilView() {
+  useBackendProfile();
+  const router = useRouter();
+  const session = useSupabaseSession();
+  const mounted = useMounted();
+  const accountEmail = session?.user?.email ?? null;
+  const isLoggedIn = mounted && Boolean(session);
+  const [loggingOut, setLoggingOut] = useState(false);
   const cartCount = useShoppingStore((s) => s.cartItemCount());
   const favCount = useShoppingStore((s) => s.favorites.length);
   const profile = useProfileStore((s) => s.profile);
@@ -26,6 +40,10 @@ export function ProfilView() {
   const updateProfile = useProfileStore((s) => s.updateProfile);
   const [form, setForm] = useState(profile);
   const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    setForm(profile);
+  }, [profile]);
   const initials = useMemo(
     () =>
       form.fullName
@@ -46,6 +64,18 @@ export function ProfilView() {
     reader.readAsDataURL(file);
   }
 
+  async function handleLogout() {
+    setLoggingOut(true);
+    try {
+      const supabase = createClient();
+      await supabase.auth.signOut();
+      router.push("/");
+      router.refresh();
+    } catch {
+      setLoggingOut(false);
+    }
+  }
+
   return (
     <div className="min-h-[60vh] bg-neutral-50 pb-28 pt-8 sm:pt-12">
       <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
@@ -63,18 +93,16 @@ export function ProfilView() {
             <p className="mt-4 text-center font-semibold text-neutral-900">{form.fullName}</p>
             <p className="mt-1 text-center text-xs text-neutral-500">{form.email}</p>
 
-            <label className="mt-4">
-              <input
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => onUploadAvatar(e.target.files?.[0] ?? null)}
+            <div className="mt-4">
+              <ImageDropzone
+                value={avatarUrl}
+                onChange={setAvatarUrl}
+                onFile={(file) => onUploadAvatar(file)}
+                label="Photo de profil"
+                hint="Glissez-déposez votre photo (max 5 Mo)."
+                previewClassName="mx-auto h-24 w-24 rounded-full"
               />
-              <span className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm font-medium text-neutral-700 transition hover:bg-neutral-50">
-                <Camera className="size-4" />
-                Ajouter une photo
-              </span>
-            </label>
+            </div>
 
             <p className="mt-4 text-xs font-semibold uppercase text-neutral-500">Choisir un avatar</p>
             <div className="mt-2 grid grid-cols-3 gap-2">
@@ -90,6 +118,23 @@ export function ProfilView() {
                 </button>
               ))}
             </div>
+
+            {isLoggedIn ? (
+              <Button
+                type="button"
+                variant="secondary"
+                className="mt-6 w-full gap-2 rounded-xl border-neutral-200"
+                disabled={loggingOut}
+                onClick={() => void handleLogout()}
+              >
+                <LogOut className="size-4" />
+                {loggingOut ? "Déconnexion…" : "Se déconnecter"}
+              </Button>
+            ) : (
+              <Button asChild variant="teal" className="mt-6 w-full rounded-xl">
+                <Link href="/auth?next=/profil">Se connecter</Link>
+              </Button>
+            )}
           </div>
 
           <div className="min-w-0 flex-1 space-y-4">
@@ -106,7 +151,7 @@ export function ProfilView() {
               <CardHeader className="pb-3">
                 <CardTitle className="text-lg">Informations personnelles</CardTitle>
                 <CardDescription>
-                  Ces informations sont sauvegardées localement sur cet appareil.
+                  Synchronisées avec votre compte (Supabase + API) lorsque vous êtes connecté.
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -114,7 +159,10 @@ export function ProfilView() {
                   className="grid gap-3 sm:grid-cols-2"
                   onSubmit={(e) => {
                     e.preventDefault();
-                    updateProfile(form);
+                    updateProfile({
+                      ...form,
+                      email: accountEmail ?? form.email,
+                    });
                     setSaved(true);
                     window.setTimeout(() => setSaved(false), 2500);
                   }}
@@ -137,9 +185,12 @@ export function ProfilView() {
                     <Input
                       id="email"
                       type="email"
-                      value={form.email}
+                      value={accountEmail ?? form.email}
+                      readOnly={Boolean(accountEmail)}
+                      disabled={Boolean(accountEmail)}
                       onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
                       placeholder="vous@novashop.cm"
+                      className={accountEmail ? "bg-neutral-50 text-neutral-700" : undefined}
                     />
                   </div>
                   <div>
@@ -169,7 +220,7 @@ export function ProfilView() {
                     Panier
                   </CardTitle>
                   <CardDescription>
-                    {cartCount === 0
+                    {!mounted || cartCount === 0
                       ? "Aucun article pour l’instant."
                       : `${cartCount} article(s) dans le panier.`}
                   </CardDescription>
@@ -188,7 +239,7 @@ export function ProfilView() {
                     Favoris
                   </CardTitle>
                   <CardDescription>
-                    {favCount === 0
+                    {!mounted || favCount === 0
                       ? "Aucun favori enregistré."
                       : `${favCount} article(s) liké(s).`}
                   </CardDescription>
@@ -234,15 +285,21 @@ export function ProfilView() {
                 </CardContent>
               </Card>
 
-              <Card className="border-dashed border-neutral-300 bg-white sm:col-span-2">
-                <CardHeader className="pb-2">
-                  <CardTitle className="flex items-center gap-2 text-lg">
-                    <Settings className="size-5 text-neutral-600" />
-                    Préférences
-                  </CardTitle>
-                  <CardDescription>Langue, notifications, thème — à venir.</CardDescription>
-                </CardHeader>
-              </Card>
+              {accountEmail ? (
+                <ProfileAccountSettings email={accountEmail} />
+              ) : (
+                <Card className="border-dashed border-neutral-300 bg-white sm:col-span-2">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="flex items-center gap-2 text-lg">
+                      <Settings className="size-5 text-neutral-600" />
+                      Paramètres du compte
+                    </CardTitle>
+                    <CardDescription>
+                      Connectez-vous pour gérer ou supprimer votre compte.
+                    </CardDescription>
+                  </CardHeader>
+                </Card>
+              )}
             </div>
           </div>
         </div>

@@ -13,11 +13,17 @@ import {
   YAxis,
 } from "recharts";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { fetchAdminFunnel, hasAdminApi } from "@/lib/admin-api";
+import {
+  fetchAdminChannels,
+  fetchAdminFunnel,
+  fetchAdminRecentEvents,
+  hasAdminApi,
+} from "@/lib/admin-api";
 import { funnelSteps, trackingEventsSample } from "@/lib/admin-demo-data";
+import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { cn } from "@/lib/utils";
 
-const channelMix = [
+const defaultChannelMix = [
   { name: "Direct", value: 32, color: "#0f766e" },
   { name: "SEO", value: 28, color: "#14b8a6" },
   { name: "Social", value: 22, color: "#5eead4" },
@@ -37,13 +43,37 @@ export function AdminAnalyticsView() {
   const [liveFunnel, setLiveFunnel] = useState<
     { step: string; count: number }[] | null
   >(null);
+  const [channelMix, setChannelMix] = useState(defaultChannelMix);
+  const [events, setEvents] = useState(trackingEventsSample);
+  const [liveChannels, setLiveChannels] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     async function load() {
       if (!hasAdminApi()) return;
-      const data = await fetchAdminFunnel();
-      if (!cancelled && data?.length) setLiveFunnel(data);
+      const [funnel, channels, recent] = await Promise.all([
+        fetchAdminFunnel(),
+        fetchAdminChannels(),
+        fetchAdminRecentEvents(),
+      ]);
+      if (cancelled) return;
+      if (funnel?.length) setLiveFunnel(funnel);
+      if (channels?.length) {
+        setChannelMix(channels);
+        setLiveChannels(true);
+      }
+      if (recent?.length) {
+        setEvents(
+          recent.map((r) => ({
+            id: r.id,
+            name: r.name,
+            session: r.session,
+            channel: r.channel,
+            device: r.device,
+            at: new Date(r.at).toLocaleString("fr-FR"),
+          })),
+        );
+      }
     }
     load();
     return () => {
@@ -75,14 +105,10 @@ export function AdminAnalyticsView() {
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl">
-          Analytics & tracking
-        </h1>
-        <p className="mt-1 text-sm text-neutral-600">
-          Funnel, événements et canaux — FR-011 à FR-015 (.docs). {subtitle}
-        </p>
-      </div>
+      <AdminPageHeader
+        title="Analytics & tracking"
+        description={`Funnel, événements et canaux. ${subtitle}`}
+      />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="border-0 shadow-md shadow-neutral-900/5 ring-1 ring-black/5">
@@ -126,7 +152,9 @@ export function AdminAnalyticsView() {
           <CardHeader>
             <CardTitle>Répartition par canal</CardTitle>
             <CardDescription>
-              Attribution marketing (démo — pas encore dans l’API MVP)
+              {liveChannels
+                ? "Répartition par source_channel (API)."
+                : "Attribution marketing (démo)"}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -188,7 +216,7 @@ export function AdminAnalyticsView() {
               </tr>
             </thead>
             <tbody>
-              {trackingEventsSample.map((row) => (
+              {events.map((row) => (
                 <tr
                   key={row.id}
                   className="border-b border-neutral-50 transition-colors hover:bg-neutral-50/80"

@@ -3,8 +3,9 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 enum ProductStatus {
@@ -71,5 +72,18 @@ model TrackingEvent {
 
   @@index([eventName, occurredAt])
   @@index([sessionId, occurredAt])
+}
+
+/// Profil client synchronisé depuis Supabase Auth (JWT `sub`).
+model AppUser {
+  id             String    @id @default(uuid())
+  supabaseUserId String    @unique
+  email          String
+  fullName       String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  lastLoginAt    DateTime?
+
+  @@map("app_users")
 }
 
