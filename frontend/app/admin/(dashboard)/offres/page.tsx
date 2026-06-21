@@ -8,6 +8,7 @@ export const metadata: Metadata = {
 export default function AdminOffersPage() {
   return (
     <AdminModulePlaceholder
+      variant="offers"
       title="Offres & codes promo"
       description="Gestion des promotions, périodes et éligibilité — module administration (.docs section D)."
       docRefs={[

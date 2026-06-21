@@ -8,6 +8,7 @@ export const metadata: Metadata = {
 export default function AdminClientsPage() {
   return (
     <AdminModulePlaceholder
+      variant="clients"
       title="Clients & segments"
       description="Comptes, rôles simple_user / supplier / admin, demandes fournisseur (.docs A & D)."
       docRefs={[

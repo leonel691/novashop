@@ -8,6 +8,7 @@ export const metadata: Metadata = {
 export default function AdminSalesPage() {
   return (
     <AdminModulePlaceholder
+      variant="sales"
       title="Ventes & performance"
       description="Synthèse CA, paniers moyens et canaux — extension du tableau d’analytics (FR-012, FR-014)."
       docRefs={[
