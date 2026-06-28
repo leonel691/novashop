@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,20 +20,21 @@ const defaultPromos: Promo[] = [
   { id: "2", code: "NOVA15", label: "Fidélité -15 %", discountPct: 15, active: false },
 ];
 
+function readStoredPromos(): Promo[] {
+  if (typeof window === "undefined") return defaultPromos;
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as Promo[]) : defaultPromos;
+  } catch {
+    return defaultPromos;
+  }
+}
+
 export function AdminOffersView() {
-  const [promos, setPromos] = useState<Promo[]>(defaultPromos);
+  const [promos, setPromos] = useState<Promo[]>(readStoredPromos);
   const [code, setCode] = useState("");
   const [label, setLabel] = useState("");
   const [pct, setPct] = useState("10");
-
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) setPromos(JSON.parse(raw) as Promo[]);
-    } catch {
-      /* ignore */
-    }
-  }, []);
 
   function persist(next: Promo[]) {
     setPromos(next);

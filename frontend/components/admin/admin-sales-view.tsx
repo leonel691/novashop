@@ -57,7 +57,7 @@ export function AdminSalesView() {
             </a>
           </Button>
         ) : null}
-        <Button asChild variant="outline" size="sm">
+        <Button asChild variant="secondary" size="sm">
           <Link href="/admin/analytics">Analytics détaillés</Link>
         </Button>
       </AdminPageHeader>

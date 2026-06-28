@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { deleteAccount } from "@/lib/users-api";
 import { useProfileStore } from "@/lib/stores/use-profile";
-import { createClient } from "@/utils/supabase/client";
+import { tryCreateClient } from "@/utils/supabase/client";
 import { cn } from "@/lib/utils";
 
 const CONFIRM_WORD = "SUPPRIMER";
@@ -30,7 +30,12 @@ export function ProfileAccountSettings({ email }: { email: string }) {
 
     setPending(true);
     try {
-      const supabase = createClient();
+      const supabase = tryCreateClient();
+      if (!supabase) {
+        setError("Authentification indisponible.");
+        setPending(false);
+        return;
+      }
       const {
         data: { session },
       } = await supabase.auth.getSession();
@@ -80,7 +85,7 @@ export function ProfileAccountSettings({ email }: { email: string }) {
             Supprimer mon compte
           </Button>
         ) : (
-          <motionless className="space-y-3 rounded-xl border border-red-200 bg-white p-4">
+          <div className="space-y-3 rounded-xl border border-red-200 bg-white p-4">
             <p className="text-sm text-neutral-700">
               Cette action est <strong>irréversible</strong>. Votre profil sera retiré de notre
               base ({email}).
@@ -100,7 +105,7 @@ export function ProfileAccountSettings({ email }: { email: string }) {
             {error ? (
               <p className={cn("text-sm font-medium text-red-700")}>{error}</p>
             ) : null}
-            <motionless className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
                 variant="secondary"
@@ -121,8 +126,8 @@ export function ProfileAccountSettings({ email }: { email: string }) {
               >
                 {pending ? "Suppression…" : "Confirmer la suppression"}
               </Button>
-            </motionless>
-          </motionless>
+            </div>
+          </div>
         )}
       </CardContent>
     </Card>

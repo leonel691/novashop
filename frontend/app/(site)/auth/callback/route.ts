@@ -3,9 +3,7 @@ import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import { sanitizeRedirectPath } from "@/lib/auth-redirect";
 import { syncUserWithBackend } from "@/lib/users-api";
-
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+import { getSupabaseEnv } from "@/utils/supabase/env";
 
 /** Échange le code email / OAuth contre une session (cookies). */
 export async function GET(request: Request) {
@@ -16,13 +14,14 @@ export async function GET(request: Request) {
 
   const redirectTo = new URL(next, url.origin);
 
-  if (!supabaseUrl || !supabaseKey) {
+  const env = getSupabaseEnv();
+  if (!env) {
     return NextResponse.redirect(new URL("/auth?error=config", url.origin));
   }
 
   if (code) {
     const cookieStore = await cookies();
-    const supabase = createServerClient(supabaseUrl, supabaseKey, {
+    const supabase = createServerClient(env.url, env.key, {
       cookies: {
         getAll() {
           return cookieStore.getAll();

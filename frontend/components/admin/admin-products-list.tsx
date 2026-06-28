@@ -20,23 +20,34 @@ const selectClass = cn(
 );
 
 export function AdminProductsList() {
+  const apiConfigured = hasAdminApi();
   const [rows, setRows] = useState<AdminProductRow[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(apiConfigured);
   const [message, setMessage] = useState<string | null>(null);
 
-  async function load() {
-    if (!hasAdminApi()) {
+  useEffect(() => {
+    if (!apiConfigured) return;
+
+    let cancelled = false;
+
+    void fetchAdminProducts().then((data) => {
+      if (cancelled) return;
+      if (data) setRows(data);
       setLoading(false);
-      return;
-    }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [apiConfigured]);
+
+  async function reload() {
+    if (!apiConfigured) return;
+    setLoading(true);
     const data = await fetchAdminProducts();
     if (data) setRows(data);
     setLoading(false);
   }
-
-  useEffect(() => {
-    void load();
-  }, []);
 
   async function onStatusChange(id: string, status: ProductStatusKey) {
     const res = await updateAdminProduct(id, { status });
@@ -58,7 +69,7 @@ export function AdminProductsList() {
           <CardTitle>Catalogue en base</CardTitle>
           <CardDescription>Produits et variantes depuis GET /admin/products.</CardDescription>
         </div>
-        <Button type="button" variant="secondary" size="sm" onClick={() => void load()}>
+        <Button type="button" variant="secondary" size="sm" onClick={() => void reload()}>
           Actualiser
         </Button>
       </CardHeader>

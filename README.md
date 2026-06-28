@@ -31,5 +31,7 @@ npm run seed
 ### Variables d’environnement
 
 - Backend : voir `backend/.env.example`
-- Frontend : `NEXT_PUBLIC_API_BASE` (ex: `http://localhost:4000/api/v1`)
+- Frontend : copier `frontend/.env.example` vers `frontend/.env.local`, puis renseigner :
+  - `NEXT_PUBLIC_API_BASE` (ex: `http://localhost:4000/api/v1`)
+  - `NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (Dashboard Supabase → Settings → API)
 

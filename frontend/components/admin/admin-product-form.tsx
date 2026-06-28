@@ -33,7 +33,11 @@ function slugify(s: string) {
     .replace(/(^-|-$)/g, "");
 }
 
-export function AdminProductForm() {
+type AdminProductFormProps = {
+  embedded?: boolean;
+};
+
+export function AdminProductForm({ embedded = false }: AdminProductFormProps) {
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [description, setDescription] = useState("");
@@ -162,18 +166,20 @@ export function AdminProductForm() {
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl">
-          Produits & articles catalogue
-        </h1>
-        <p className="mt-1 text-sm text-neutral-600">
-          Création via POST{" "}
-          <span className="font-mono text-xs">/admin/products</span>
-          {hasAdminApi()
-            ? " — API configurée."
-            : " — configurez NEXT_PUBLIC_API_BASE pour la persistance."}
-        </p>
-      </div>
+      {!embedded ? (
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl">
+            Produits & articles catalogue
+          </h1>
+          <p className="mt-1 text-sm text-neutral-600">
+            Création via POST{" "}
+            <span className="font-mono text-xs">/admin/products</span>
+            {hasAdminApi()
+              ? " — API configurée."
+              : " — configurez NEXT_PUBLIC_API_BASE pour la persistance."}
+          </p>
+        </div>
+      ) : null}
 
       <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
         <Card className="border-0 shadow-md shadow-neutral-900/5 ring-1 ring-black/5">

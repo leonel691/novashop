@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,18 +10,19 @@ const STORAGE_KEY = "novashop-admin-newsletter-v1";
 
 type Subscriber = { id: string; email: string; subscribedAt: string };
 
-export function AdminNewsletterView() {
-  const [subs, setSubs] = useState<Subscriber[]>([]);
-  const [email, setEmail] = useState("");
+function readStoredSubs(): Subscriber[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as Subscriber[]) : [];
+  } catch {
+    return [];
+  }
+}
 
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) setSubs(JSON.parse(raw) as Subscriber[]);
-    } catch {
-      /* ignore */
-    }
-  }, []);
+export function AdminNewsletterView() {
+  const [subs, setSubs] = useState<Subscriber[]>(readStoredSubs);
+  const [email, setEmail] = useState("");
 
   function persist(next: Subscriber[]) {
     setSubs(next);

@@ -1,5 +1,5 @@
 import type { User } from "@supabase/supabase-js";
-import { fetchCurrentUser, syncUserWithBackend } from "@/lib/users-api";
+import { fetchCurrentUser, syncUserWithBackend, type AppUserDto } from "@/lib/users-api";
 import type { ProfileForm } from "@/lib/stores/use-profile";
 import { useProfileStore } from "@/lib/stores/use-profile";
 

@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Heart,
   LogOut,
@@ -12,7 +12,7 @@ import {
   Settings,
   ShoppingBag,
 } from "lucide-react";
-import { createClient } from "@/utils/supabase/client";
+import { tryCreateClient } from "@/utils/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -21,8 +21,78 @@ import { ProfileAccountSettings } from "@/components/profil/profile-account-sett
 import { useBackendProfile } from "@/lib/hooks/use-backend-profile";
 import { useMounted } from "@/lib/hooks/use-mounted";
 import { useSupabaseSession } from "@/lib/hooks/use-supabase-session";
-import { avatarOptions, useProfileStore } from "@/lib/stores/use-profile";
+import { avatarOptions, useProfileStore, type ProfileForm } from "@/lib/stores/use-profile";
 import { useShoppingStore } from "@/lib/stores/use-shopping";
+
+function ProfileInfoForm({
+  profile,
+  accountEmail,
+  onSave,
+}: {
+  profile: ProfileForm;
+  accountEmail: string | null;
+  onSave: (next: ProfileForm) => void;
+}) {
+  const [form, setForm] = useState(profile);
+  const [saved, setSaved] = useState(false);
+
+  return (
+    <form
+      className="grid gap-3 sm:grid-cols-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave({
+          ...form,
+          email: accountEmail ?? form.email,
+        });
+        setSaved(true);
+        window.setTimeout(() => setSaved(false), 2500);
+      }}
+    >
+      <div className="sm:col-span-2">
+        <label htmlFor="fullName" className="mb-1.5 block text-sm font-medium text-neutral-700">
+          Nom complet
+        </label>
+        <Input
+          id="fullName"
+          value={form.fullName}
+          onChange={(e) => setForm((p) => ({ ...p, fullName: e.target.value }))}
+          placeholder="Votre nom"
+        />
+      </div>
+      <div>
+        <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-neutral-700">
+          Email
+        </label>
+        <Input
+          id="email"
+          type="email"
+          value={accountEmail ?? form.email}
+          readOnly={Boolean(accountEmail)}
+          disabled={Boolean(accountEmail)}
+          onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
+          placeholder="vous@novashop.cm"
+          className={accountEmail ? "bg-neutral-50 text-neutral-700" : undefined}
+        />
+      </div>
+      <div>
+        <label htmlFor="phone" className="mb-1.5 block text-sm font-medium text-neutral-700">
+          Téléphone
+        </label>
+        <Input
+          id="phone"
+          value={form.phone}
+          onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))}
+          placeholder="+237..."
+        />
+      </div>
+      <div className="sm:col-span-2 flex items-center gap-3">
+        <Button type="submit">Enregistrer</Button>
+        {saved ? <p className="text-sm font-medium text-emerald-700">Profil mis à jour.</p> : null}
+      </div>
+    </form>
+  );
+}
 
 export function ProfilView() {
   useBackendProfile();
@@ -38,21 +108,17 @@ export function ProfilView() {
   const avatarUrl = useProfileStore((s) => s.avatarUrl);
   const setAvatarUrl = useProfileStore((s) => s.setAvatarUrl);
   const updateProfile = useProfileStore((s) => s.updateProfile);
-  const [form, setForm] = useState(profile);
-  const [saved, setSaved] = useState(false);
+  const profileFormKey = `${profile.fullName}|${profile.phone}|${profile.email}|${accountEmail ?? ""}`;
 
-  useEffect(() => {
-    setForm(profile);
-  }, [profile]);
   const initials = useMemo(
     () =>
-      form.fullName
+      profile.fullName
         .split(" ")
         .filter(Boolean)
         .slice(0, 2)
         .map((x) => x[0]?.toUpperCase())
         .join(""),
-    [form.fullName],
+    [profile.fullName],
   );
 
   function onUploadAvatar(file: File | null) {
@@ -67,8 +133,8 @@ export function ProfilView() {
   async function handleLogout() {
     setLoggingOut(true);
     try {
-      const supabase = createClient();
-      await supabase.auth.signOut();
+      const supabase = tryCreateClient();
+      if (supabase) await supabase.auth.signOut();
       router.push("/");
       router.refresh();
     } catch {
@@ -90,8 +156,8 @@ export function ProfilView() {
                 </span>
               )}
             </div>
-            <p className="mt-4 text-center font-semibold text-neutral-900">{form.fullName}</p>
-            <p className="mt-1 text-center text-xs text-neutral-500">{form.email}</p>
+            <p className="mt-4 text-center font-semibold text-neutral-900">{profile.fullName}</p>
+            <p className="mt-1 text-center text-xs text-neutral-500">{accountEmail ?? profile.email}</p>
 
             <div className="mt-4">
               <ImageDropzone
@@ -155,60 +221,12 @@ export function ProfilView() {
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <form
-                  className="grid gap-3 sm:grid-cols-2"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    updateProfile({
-                      ...form,
-                      email: accountEmail ?? form.email,
-                    });
-                    setSaved(true);
-                    window.setTimeout(() => setSaved(false), 2500);
-                  }}
-                >
-                  <div className="sm:col-span-2">
-                    <label htmlFor="fullName" className="mb-1.5 block text-sm font-medium text-neutral-700">
-                      Nom complet
-                    </label>
-                    <Input
-                      id="fullName"
-                      value={form.fullName}
-                      onChange={(e) => setForm((p) => ({ ...p, fullName: e.target.value }))}
-                      placeholder="Votre nom"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-neutral-700">
-                      Email
-                    </label>
-                    <Input
-                      id="email"
-                      type="email"
-                      value={accountEmail ?? form.email}
-                      readOnly={Boolean(accountEmail)}
-                      disabled={Boolean(accountEmail)}
-                      onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
-                      placeholder="vous@novashop.cm"
-                      className={accountEmail ? "bg-neutral-50 text-neutral-700" : undefined}
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="phone" className="mb-1.5 block text-sm font-medium text-neutral-700">
-                      Téléphone
-                    </label>
-                    <Input
-                      id="phone"
-                      value={form.phone}
-                      onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))}
-                      placeholder="+237..."
-                    />
-                  </div>
-                  <div className="sm:col-span-2 flex items-center gap-3">
-                    <Button type="submit">Enregistrer</Button>
-                    {saved ? <p className="text-sm font-medium text-emerald-700">Profil mis à jour.</p> : null}
-                  </div>
-                </form>
+                <ProfileInfoForm
+                  key={profileFormKey}
+                  profile={profile}
+                  accountEmail={accountEmail}
+                  onSave={updateProfile}
+                />
               </CardContent>
             </Card>
 

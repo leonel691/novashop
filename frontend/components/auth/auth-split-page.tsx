@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Eye, EyeOff, Lock, Mail, UserRound } from "lucide-react";
 import { sanitizeRedirectPath } from "@/lib/auth-redirect";
-import { createClient } from "@/utils/supabase/client";
+import { tryCreateClient } from "@/utils/supabase/client";
 import { hydrateProfileFromAuth } from "@/lib/profile-hydration";
 import { cn } from "@/lib/utils";
 
@@ -112,17 +112,19 @@ export function AuthSplitPage({
 
   const signupRedirect = loginRedirect;
 
-  useEffect(() => {
-    if (urlError) {
-      setMessage({
-        kind: "err",
-        text: decodeURIComponent(urlError),
-      });
-    }
-  }, [urlError]);
+  const configErrorMessage =
+    "Authentification indisponible : copiez frontend/.env.example vers frontend/.env.local et renseignez NEXT_PUBLIC_SUPABASE_URL + NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY (clé anon du dashboard Supabase).";
+
+  const decodedUrlError = urlError ? decodeURIComponent(urlError) : null;
+  const urlErrorMessage =
+    decodedUrlError === "config"
+      ? configErrorMessage
+      : decodedUrlError;
 
   useEffect(() => {
-    const supabase = createClient();
+    const supabase = tryCreateClient();
+    if (!supabase) return;
+
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (session) {
         router.replace(loginRedirect);
@@ -167,7 +169,12 @@ export function AuthSplitPage({
     }
 
     setPending(true);
-    const supabase = createClient();
+    const supabase = tryCreateClient();
+    if (!supabase) {
+      setPending(false);
+      setMessage({ kind: "err", text: configErrorMessage });
+      return;
+    }
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     setPending(false);
 
@@ -208,7 +215,12 @@ export function AuthSplitPage({
     const callback = `${origin}/auth/callback?next=${encodeURIComponent(signupRedirect)}`;
 
     setPending(true);
-    const supabase = createClient();
+    const supabase = tryCreateClient();
+    if (!supabase) {
+      setPending(false);
+      setMessage({ kind: "err", text: configErrorMessage });
+      return;
+    }
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
@@ -246,6 +258,9 @@ export function AuthSplitPage({
   }
 
   const slideTransition = { type: "spring" as const, stiffness: 300, damping: 32 };
+  const displayMessage =
+    message ??
+    (urlErrorMessage ? { kind: "err" as const, text: urlErrorMessage } : null);
   const cardShell = cn(
     "relative w-full overflow-hidden rounded-xl bg-white shadow-xl shadow-neutral-900/10 ring-1 ring-black/5",
     "sm:rounded-2xl md:rounded-3xl",
@@ -367,16 +382,16 @@ export function AuthSplitPage({
                       Mot de passe oublié ?
                     </button>
                   </p>
-                  {mode === "login" && message ? (
+                  {mode === "login" && displayMessage ? (
                     <p
                       className={cn(
                         "rounded-xl px-3 py-2 text-center text-[11px] ring-1 sm:text-xs",
-                        message.kind === "ok"
+                        displayMessage.kind === "ok"
                           ? "bg-emerald-50 text-emerald-900 ring-emerald-800/20"
                           : "bg-nova-surface text-nova-900 ring-nova-800/20",
                       )}
                     >
-                      {message.text}
+                      {displayMessage.text}
                     </p>
                   ) : null}
                   <button
@@ -475,16 +490,16 @@ export function AuthSplitPage({
                     </button>
                   </div>
 
-                  {mode === "signup" && message ? (
+                  {mode === "signup" && displayMessage ? (
                     <p
                       className={cn(
                         "shrink-0 rounded-xl px-3 py-2 text-center text-[11px] ring-1 sm:text-xs",
-                        message.kind === "ok"
+                        displayMessage.kind === "ok"
                           ? "bg-emerald-50 text-emerald-900 ring-emerald-800/20"
                           : "bg-nova-surface text-nova-900 ring-nova-800/20",
                       )}
                     >
-                      {message.text}
+                      {displayMessage.text}
                     </p>
                   ) : null}
                   <button

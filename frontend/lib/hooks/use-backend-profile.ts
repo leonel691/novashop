@@ -49,5 +49,5 @@ export function useBackendProfile() {
     return () => {
       cancelled = true;
     };
-  }, [session?.access_token, session?.user?.id, session?.user?.email, updateProfile]);
+  }, [session?.access_token, session?.user, updateProfile]);
 }

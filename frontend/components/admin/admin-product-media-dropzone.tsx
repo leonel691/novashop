@@ -43,22 +43,19 @@ export function AdminProductMediaDropzone({ items, onChange }: Props) {
   const [previewIndex, setPreviewIndex] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
-  const previewItem = items[previewIndex] ?? items[0] ?? null;
-
-  useEffect(() => {
-    if (items.length === 0) {
-      setPreviewIndex(0);
-      return;
-    }
-    if (previewIndex >= items.length) setPreviewIndex(0);
-  }, [items, previewIndex]);
+  const safePreviewIndex =
+    items.length === 0 ? 0 : Math.min(previewIndex, items.length - 1);
+  const previewItem = items[safePreviewIndex] ?? null;
 
   const revokeFileUrls = useCallback((list: ProductMediaItem[]) => {
     list.filter((i) => i.source === "file").forEach((i) => URL.revokeObjectURL(i.preview));
   }, []);
 
   const itemsRef = useRef(items);
-  itemsRef.current = items;
+
+  useEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
 
   useEffect(() => {
     return () => revokeFileUrls(itemsRef.current);
@@ -142,7 +139,7 @@ export function AdminProductMediaDropzone({ items, onChange }: Props) {
             <div className="flex min-w-0 items-center gap-2">
               <Eye className="size-4 shrink-0 text-nova-800" />
               <p className="truncate text-xs font-semibold text-neutral-800">Aperçu</p>
-              {previewIndex === 0 ? (
+              {safePreviewIndex === 0 ? (
                 <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-nova-gold px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-neutral-900">
                   <Star className="size-3 fill-current" />
                   Principale
@@ -268,7 +265,7 @@ export function AdminProductMediaDropzone({ items, onChange }: Props) {
                 }}
                 className={cn(
                   "group relative aspect-square cursor-pointer overflow-hidden rounded-xl ring-1 ring-black/5 transition-all",
-                  previewIndex === index && "ring-2 ring-nova-700 ring-offset-2",
+                  safePreviewIndex === index && "ring-2 ring-nova-700 ring-offset-2",
                   dragIndex === index && "opacity-40",
                   dropTarget === index && dragIndex !== null && "ring-2 ring-nova-700 ring-offset-2",
                 )}

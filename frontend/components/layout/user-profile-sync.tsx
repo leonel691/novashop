@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { createClient } from "@/utils/supabase/client";
+import { tryCreateClient } from "@/utils/supabase/client";
 import { syncUserWithBackend } from "@/lib/users-api";
 import {
   mergeAuthenticatedProfile,
@@ -38,12 +38,8 @@ export function UserProfileSync() {
       );
     };
 
-    let supabase: ReturnType<typeof createClient>;
-    try {
-      supabase = createClient();
-    } catch {
-      return;
-    }
+    const supabase = tryCreateClient();
+    if (!supabase) return;
 
     supabase.auth.getSession().then(({ data: { session } }) => {
       void sync(session?.access_token, session?.user);
