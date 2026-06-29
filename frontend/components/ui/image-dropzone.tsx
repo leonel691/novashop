@@ -143,17 +143,6 @@ export function ImageDropzone({
       </div>
       {hint ? <p className="mt-2 text-xs text-neutral-500">{hint}</p> : null}
       {error ? <p className="mt-2 text-xs font-medium text-red-600">{error}</p> : null}
-      <div className="mt-3">
-        <label className="mb-1 block text-xs font-medium text-neutral-500">URL (optionnel)</label>
-        <input
-          type="url"
-          value={value?.startsWith("data:") ? "" : (value ?? "")}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder="https://…"
-          className="h-10 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm outline-none focus:border-nova-700 focus:ring-2 focus:ring-nova-800/15"
-          onClick={(e) => e.stopPropagation()}
-        />
-      </div>
     </div>
   );
 }
